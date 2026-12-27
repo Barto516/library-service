@@ -1,0 +1,18 @@
+[tool.black]
+line-length = 79
+extend-exclude = "migrations"
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "*/migrations/*",
+    "*/tests/*",
+    "library_service/asgi.py",
+    "library_service/wsgi.py",
+    "manage.py",
+    "venv/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 90
