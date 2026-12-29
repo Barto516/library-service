@@ -1,12 +1,15 @@
 from unittest.mock import patch
 
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from borrowings.models import Borrowing
+from borrowings.tasks import check_overdue_borrowings
 from borrowings.tests.samples import (
     create_book,
+    create_borrowing,
     create_user,
     days_from_today,
 )
@@ -55,3 +58,46 @@ class NewBorrowingNotificationTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(Borrowing.objects.count(), 1)
+
+
+@patch("borrowings.tasks.send_telegram_message.delay")
+class OverdueBorrowingsTests(TestCase):
+    def setUp(self):
+        self.user = create_user()
+        self.book = create_book()
+
+    def create_old_borrowing(self, days_left: int, **params) -> Borrowing:
+        return create_borrowing(
+            self.user,
+            self.book,
+            borrow_date=days_from_today(-10),
+            expected_return_date=days_from_today(days_left),
+            **params,
+        )
+
+    def test_every_overdue_borrowing_has_own_message(self, send_message):
+        late = self.create_old_borrowing(days_left=-3)
+        today = self.create_old_borrowing(days_left=0)
+
+        check_overdue_borrowings()
+
+        messages = [call.args[0] for call in send_message.call_args_list]
+        self.assertEqual(len(messages), 2)
+        for borrowing, days in ((late, 3), (today, 0)):
+            self.assertTrue(
+                any(
+                    f"Borrowing id: {borrowing.id}\n" in message
+                    and f"Days overdue: {days}" in message
+                    for message in messages
+                )
+            )
+
+    def test_nothing_is_overdue(self, send_message):
+        self.create_old_borrowing(days_left=1)
+        self.create_old_borrowing(
+            days_left=-3, actual_return_date=days_from_today(0)
+        )
+
+        check_overdue_borrowings()
+
+        send_message.assert_called_once_with("No borrowings overdue today!")
