@@ -1,0 +1,35 @@
+[
+  {
+    "model": "books.book",
+    "pk": 1,
+    "fields": {
+      "title": "Dune",
+      "author": "Frank Herbert",
+      "cover": "HARD",
+      "inventory": 3,
+      "daily_fee": "1.50"
+    }
+  },
+  {
+    "model": "books.book",
+    "pk": 2,
+    "fields": {
+      "title": "Solaris",
+      "author": "Stanislaw Lem",
+      "cover": "SOFT",
+      "inventory": 5,
+      "daily_fee": "0.90"
+    }
+  },
+  {
+    "model": "books.book",
+    "pk": 3,
+    "fields": {
+      "title": "The Hobbit",
+      "author": "J. R. R. Tolkien",
+      "cover": "HARD",
+      "inventory": 1,
+      "daily_fee": "1.20"
+    }
+  }
+]
