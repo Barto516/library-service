@@ -11,6 +11,7 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="swagger"), name="home"),
     path("admin/", admin.site.urls),
     path("api/users/", include("users.urls")),
+    path("api/books/", include("books.urls")),
     path("api-auth/", include("rest_framework.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
