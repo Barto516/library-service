@@ -1,3 +1,5 @@
+from functools import partial
+
 from django.db import transaction
 from django.db.models import F, QuerySet
 from django.utils import timezone
@@ -11,11 +13,13 @@ from rest_framework.serializers import Serializer
 
 from books.models import Book
 from borrowings.filters import BorrowingFilter
+from borrowings.messages import get_new_borrowing_message
 from borrowings.models import Borrowing
 from borrowings.serializers import (
     BorrowingCreateSerializer,
     BorrowingReadSerializer,
 )
+from notifications.tasks import send_telegram_message
 
 
 class BorrowingViewSet(
@@ -44,7 +48,16 @@ class BorrowingViewSet(
         return BorrowingReadSerializer
 
     def perform_create(self, serializer: Serializer) -> None:
-        serializer.save(user=self.request.user)
+        borrowing = serializer.save(user=self.request.user)
+
+        # A problem with the queue must not break the borrowing itself
+        transaction.on_commit(
+            partial(
+                send_telegram_message.delay,
+                get_new_borrowing_message(borrowing),
+            ),
+            robust=True,
+        )
 
     @extend_schema(request=None, responses=BorrowingReadSerializer)
     @action(methods=("POST",), detail=True, url_path="return")
