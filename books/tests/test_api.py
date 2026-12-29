@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from books.models import Book
+from borrowings.tests.samples import create_borrowing
 
 User = get_user_model()
 
@@ -89,6 +90,15 @@ class AdminBookTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(Book.objects.exists())
+
+    def test_book_with_borrowings_cannot_be_deleted(self):
+        book = Book.objects.create(**DATA)
+        create_borrowing(User.objects.get(), book)
+
+        response = self.client.delete(detail_url(book))
+
+        self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+        self.assertTrue(Book.objects.exists())
 
     def test_wrong_data_is_rejected(self):
         cases = {"inventory": -1, "daily_fee": "-0.01", "cover": "PAPER"}
