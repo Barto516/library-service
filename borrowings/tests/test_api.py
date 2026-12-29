@@ -19,6 +19,10 @@ def detail_url(borrowing: Borrowing) -> str:
     return reverse("borrowings:borrowing-detail", args=(borrowing.pk,))
 
 
+def return_url(borrowing: Borrowing) -> str:
+    return reverse("borrowings:borrowing-return-book", args=(borrowing.pk,))
+
+
 class BorrowingReadTests(APITestCase):
     def setUp(self):
         self.user = create_user()
@@ -140,3 +144,53 @@ class BorrowingCreateTests(APITestCase):
 
         self.book.refresh_from_db()
         self.assertEqual(self.book.inventory, 1)
+
+
+class BorrowingReturnTests(APITestCase):
+    def setUp(self):
+        self.user = create_user()
+        self.book = create_book(inventory=0)
+        self.borrowing = create_borrowing(self.user, self.book)
+
+    def test_return_book_only_once(self):
+        self.client.force_authenticate(self.user)
+
+        first = self.client.post(return_url(self.borrowing))
+        second = self.client.post(return_url(self.borrowing))
+
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            first.data["actual_return_date"], days_from_today(0).isoformat()
+        )
+        self.assertEqual(first.data["book"]["inventory"], 1)
+        self.assertEqual(second.status_code, status.HTTP_400_BAD_REQUEST)
+
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.inventory, 1)
+
+    def test_return_requires_post(self):
+        self.client.force_authenticate(self.user)
+
+        response = self.client.get(return_url(self.borrowing))
+
+        self.assertEqual(
+            response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+        )
+
+    def test_only_owner_or_admin_can_return(self):
+        cases = (
+            (None, status.HTTP_401_UNAUTHORIZED),
+            (create_user("jan@example.com"), status.HTTP_404_NOT_FOUND),
+            (
+                create_user("admin@example.com", is_staff=True),
+                status.HTTP_200_OK,
+            ),
+        )
+
+        for user, expected_status in cases:
+            with self.subTest(user=user):
+                self.client.force_authenticate(user)
+
+                response = self.client.post(return_url(self.borrowing))
+
+                self.assertEqual(response.status_code, expected_status)
