@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -47,6 +48,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "drf_spectacular",
     "rest_framework",
+    "users",
 ]
 
 MIDDLEWARE = [
@@ -92,6 +94,11 @@ DATABASES = {
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
     }
 }
+
+
+# Custom user model with email instead of username
+
+AUTH_USER_MODEL = "users.User"
 
 
 # Password validation
@@ -140,6 +147,7 @@ STATIC_URL = "static/"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": (
@@ -150,6 +158,20 @@ REST_FRAMEWORK = {
     ),
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+
+# JWT authentication
+# https://django-rest-framework-simplejwt.readthedocs.io/en/latest/settings.html
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=1),
+    # The token is sent in the "Authorize" header instead of "Authorization",
+    # which is easier to use with the ModHeader browser extension
+    "AUTH_HEADER_NAME": "HTTP_AUTHORIZE",
+    # Old tokens stop working after a password change
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 
