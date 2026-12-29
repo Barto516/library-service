@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "users",
     "books",
     "borrowings",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -193,3 +194,23 @@ SPECTACULAR_SETTINGS = {
     "COMPONENT_SPLIT_REQUEST": True,
     "SWAGGER_UI_SETTINGS": {"persistAuthorization": True},
 }
+
+
+# Celery: background tasks
+# https://docs.celeryq.dev/en/stable/userguide/configuration.html
+
+CELERY_BROKER_URL = os.environ.get(
+    "CELERY_BROKER_URL",
+    "redis://localhost:6379/0",
+)
+
+CELERY_TASK_IGNORE_RESULT = True
+
+CELERY_TIMEZONE = TIME_ZONE
+
+
+# Telegram notifications for library administrators
+
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
+
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")

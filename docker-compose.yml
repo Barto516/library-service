@@ -14,6 +14,23 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Sends Telegram messages in the background
+  worker:
+    build: .
+    init: true
+    env_file:
+      - .env
+    volumes:
+      - ./:/app
+    command: celery -A library_service worker --loglevel=info --concurrency=2
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   db:
     image: postgres:17-alpine
@@ -23,6 +40,14 @@ services:
       - db_data:/var/lib/postgresql/data
     healthcheck:
       test: pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    healthcheck:
+      test: redis-cli ping
       interval: 2s
       timeout: 3s
       retries: 30
