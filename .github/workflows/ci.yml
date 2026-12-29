@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: library
+          POSTGRES_USER: library
+          # Temporary database, it needs no password and is removed after tests
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U library"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_DEBUG: "True"
+      POSTGRES_DB: library
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: ""
+      POSTGRES_HOST: localhost
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Create a random secret key
+        run: echo "DJANGO_SECRET_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Install requirements
+        run: pip install -r requirements-dev.txt
+      - name: Run flake8
+        run: flake8
+      - name: Run black
+        run: black --check .
+      - name: Check migrations
+        run: python manage.py makemigrations --check --dry-run
+      - name: Run tests
+        run: coverage run manage.py test
+      - name: Check test coverage
+        run: coverage report
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the project as described in README
+        run: |
+          cp .env.sample .env
+          docker compose up --build --detach
+      - name: Wait for the API
+        run: >-
+          curl --silent --show-error --fail --output /dev/null
+          --retry 30 --retry-delay 2 --retry-all-errors
+          http://127.0.0.1:8000/api/books/
+      - name: Load sample books
+        run: docker compose exec -T app python manage.py loaddata books
+      - name: Check that the worker handles background tasks
+        run: |
+          docker compose exec -T app celery -A library_service call borrowings.tasks.check_overdue_borrowings
+          timeout 30 sh -c 'until docker compose logs worker | grep -q "the message was skipped"; do sleep 1; done'
+      - name: Show logs after a failure
+        if: failure()
+        run: docker compose logs
