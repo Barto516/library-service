@@ -14,6 +14,7 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -196,7 +197,7 @@ SPECTACULAR_SETTINGS = {
 }
 
 
-# Celery: background tasks
+# Celery: background tasks and the daily schedule
 # https://docs.celeryq.dev/en/stable/userguide/configuration.html
 
 CELERY_BROKER_URL = os.environ.get(
@@ -207,6 +208,13 @@ CELERY_BROKER_URL = os.environ.get(
 CELERY_TASK_IGNORE_RESULT = True
 
 CELERY_TIMEZONE = TIME_ZONE
+
+CELERY_BEAT_SCHEDULE = {
+    "check-overdue-borrowings": {
+        "task": "borrowings.tasks.check_overdue_borrowings",
+        "schedule": crontab(hour=9, minute=0),
+    },
+}
 
 
 # Telegram notifications for library administrators

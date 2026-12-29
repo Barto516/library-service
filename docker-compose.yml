@@ -32,6 +32,21 @@ services:
       redis:
         condition: service_healthy
 
+  # Starts the check of overdue borrowings every day
+  beat:
+    build: .
+    init: true
+    env_file:
+      - .env
+    volumes:
+      - ./:/app
+    command: >
+      celery -A library_service beat --loglevel=info
+      --schedule=/tmp/celerybeat-schedule
+    depends_on:
+      redis:
+        condition: service_healthy
+
   db:
     image: postgres:17-alpine
     env_file:
